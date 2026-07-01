@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: figma-font-recognition-api-20260630
+    runtime: node
+    repo: https://github.com/your-account/your-repo
+    rootDir: character-recognition-backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: CHARACTER_RECOGNITION_MODEL
+        value: gpt-5.4-mini

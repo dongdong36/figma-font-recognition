@@ -1,0 +1,16 @@
+{
+  "name": "字体识别 20260630-发布版",
+  "api": "1.0.0",
+  "editorType": [
+    "figma"
+  ],
+  "main": "code.js",
+  "ui": "ui.html",
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "https://your-backend.example.com"
+    ],
+    "reasoning": "This plugin sends cropped images to the publisher's hosted backend so end users do not need to manage API keys."
+  }
+}

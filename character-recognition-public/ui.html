@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>字体识别发布版</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        color: #111827;
+        background: #f6f7fb;
+      }
+
+      .wrap {
+        padding: 14px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .card {
+        background: #ffffff;
+        border: 1px solid #d9dfeb;
+        border-radius: 12px;
+        padding: 14px;
+      }
+
+      h1,
+      h2,
+      p,
+      pre {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 20px;
+        margin-bottom: 6px;
+      }
+
+      h2 {
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+
+      .muted {
+        color: #6b7280;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      label {
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 72px;
+        resize: vertical;
+        padding: 10px 12px;
+        border: 1px solid #ccd4e2;
+        border-radius: 8px;
+        font: inherit;
+        box-sizing: border-box;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 14px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      .primary {
+        background: #d4551f;
+        color: #fff;
+      }
+
+      .secondary {
+        background: #e9f4f1;
+        color: #0f766e;
+      }
+
+      .status {
+        font-size: 12px;
+        line-height: 1.5;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #eef2f7;
+        color: #475569;
+      }
+
+      .status.error {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+
+      .status.success {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .status.warning {
+        background: #fff7ed;
+        color: #c2410c;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      #stage {
+        position: relative;
+        min-height: 220px;
+        border: 1px dashed #c7d2e3;
+        border-radius: 10px;
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      #previewImage {
+        display: block;
+        max-width: 100%;
+        max-height: 320px;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+
+      #selectionBox {
+        position: absolute;
+        border: 2px solid #d4551f;
+        background: rgba(212, 85, 31, 0.12);
+        pointer-events: none;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+      }
+
+      #resultsText {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <h1>字体识别 20260630-发布版</h1>
+        <p class="muted">给最终用户的版本。读取图片后，拖拽框选文字区域，点一下就能识别。</p>
+      </div>
+
+      <div id="serviceNotice" class="card hidden">
+        <h2>服务提示</h2>
+        <div id="serviceStatus" class="status warning">正在连接识别服务...</div>
+      </div>
+
+      <div class="card">
+        <h2>补充说明</h2>
+        <div class="field" style="margin-bottom: 0">
+          <label for="contextInput">可选：补充文字、语种、品牌名等</label>
+          <textarea id="contextInput" placeholder="比如：这几个字是中文标题，偏几何无衬线"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>图片</h2>
+        <div class="row" style="margin-bottom: 10px">
+          <button id="loadSelectionButton" class="secondary" type="button">读取选中图片</button>
+          <button id="uploadButton" class="secondary" type="button">上传图片</button>
+          <button id="resetCropButton" class="secondary" type="button">使用整张图</button>
+        </div>
+        <input id="fileInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+        <div id="statusBar" class="status">已就绪。</div>
+        <div id="emptyHint" class="muted" style="margin-top: 10px">请先读取选中图片或上传本地图片。</div>
+        <div id="stageWrap" class="hidden" style="margin-top: 10px">
+          <div id="stage">
+            <img id="previewImage" alt="" />
+            <div id="selectionBox" class="hidden"></div>
+          </div>
+          <div id="cropInfo" class="muted" style="margin-top: 8px">默认先使用整张图，你也可以拖拽重新框选。</div>
+          <div class="row" style="margin-top: 10px">
+            <button id="analyzeButton" class="primary" type="button">识别当前框选</button>
+            <button id="retryServiceButton" class="secondary" type="button">重试连接</button>
+            <button id="closeButton" class="secondary" type="button">关闭插件</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>结果</h2>
+        <pre id="resultsText">还没有结果。</pre>
+      </div>
+    </div>
+
+    <script>
+      var state = {
+        busy: false,
+        sourceImage: null,
+        crop: null,
+        drag: null,
+        serviceReady: false
+      };
+
+      var refs = {};
+
+      window.addEventListener("load", function () {
+        refs.contextInput = document.getElementById("contextInput");
+        refs.loadSelectionButton = document.getElementById("loadSelectionButton");
+        refs.uploadButton = document.getElementById("uploadButton");
+        refs.resetCropButton = document.getElementById("resetCropButton");
+        refs.analyzeButton = document.getElementById("analyzeButton");
+        refs.retryServiceButton = document.getElementById("retryServiceButton");
+        refs.closeButton = document.getElementById("closeButton");
+        refs.fileInput = document.getElementById("fileInput");
+        refs.statusBar = document.getElementById("statusBar");
+        refs.emptyHint = document.getElementById("emptyHint");
+        refs.stageWrap = document.getElementById("stageWrap");
+        refs.stage = document.getElementById("stage");
+        refs.previewImage = document.getElementById("previewImage");
+        refs.selectionBox = document.getElementById("selectionBox");
+        refs.cropInfo = document.getElementById("cropInfo");
+        refs.resultsText = document.getElementById("resultsText");
+        refs.serviceNotice = document.getElementById("serviceNotice");
+        refs.serviceStatus = document.getElementById("serviceStatus");
+
+        refs.loadSelectionButton.addEventListener("click", onLoadSelectionClick);
+        refs.uploadButton.addEventListener("click", onUploadClick);
+        refs.fileInput.addEventListener("change", onFileChange);
+        refs.resetCropButton.addEventListener("click", onResetCropClick);
+        refs.analyzeButton.addEventListener("click", onAnalyzeClick);
+        refs.retryServiceButton.addEventListener("click", checkService);
+        refs.closeButton.addEventListener("click", onCloseClick);
+        refs.stage.addEventListener("mousedown", onStageMouseDown);
+        document.addEventListener("mousemove", onGlobalMouseMove);
+        document.addEventListener("mouseup", onGlobalMouseUp);
+        window.addEventListener("resize", onWindowResize);
+        window.addEventListener("message", onPluginMessage);
+
+        console.log("CHARACTER_RECOGNITION_PUBLIC_UI_20260630");
+        checkService();
+        refreshActionState();
+      });
+
+      function onLoadSelectionClick() {
+        setBusy(true, "正在把选中的图片载入预览区...", "normal");
+        postToPlugin("load-selection-source");
+      }
+
+      function onUploadClick() {
+        refs.fileInput.click();
+      }
+
+      function onFileChange(event) {
+        var file = event.target && event.target.files ? event.target.files[0] : null;
+        if (!file) {
+          refs.fileInput.value = "";
+          return;
+        }
+
+        setBusy(true, "正在读取上传的图片...", "normal");
+
+        readFileAsBytes(file)
+          .then(function (bytes) {
+            return loadSourceImage({
+              kind: "upload",
+              label: file.name,
+              nodeName: file.name,
+              nodeType: "UPLOAD",
+              mimeType: file.type || detectMimeType(bytes),
+              bytes: bytes
+            });
+          })
+          .then(function () {
+            setBusy(false);
+            setStatus("图片已载入，可以直接拖拽框选。", "success");
+            refs.fileInput.value = "";
+          })
+          .catch(function (error) {
+            setBusy(false);
+            setStatus(asErrorMessage(error), "error");
+            refs.fileInput.value = "";
+          });
+      }
+
+      function onResetCropClick() {
+        if (!state.sourceImage) {
+          return;
+        }
+
+        resetCropToFullImage();
+        setStatus("已恢复为整张图。", "normal");
+      }
+
+      function onAnalyzeClick() {
+        if (!state.serviceReady) {
+          setStatus("识别服务暂时不可用，请稍后再试。", "error");
+          return;
+        }
+
+        if (!state.sourceImage || !state.crop) {
+          setStatus("请先载入图片并框选文字区域。", "error");
+          return;
+        }
+
+        setBusy(true, "正在准备框选图片...", "normal");
+
+        buildCroppedPayload()
+          .then(function (cropped) {
+            postToPlugin("analyze-image", cropped);
+          })
+          .catch(function (error) {
+            setBusy(false);
+            setStatus(asErrorMessage(error), "error");
+          });
+      }
+
+      function onCloseClick() {
+        postToPlugin("close-plugin");
+      }
+
+      function onStageMouseDown(event) {
+        if (!state.sourceImage || state.busy) {
+          return;
+        }
+
+        var imageBox = getDisplayedImageBox();
+        var point = getPointInImage(event, imageBox, false);
+        if (!point) {
+          return;
+        }
+
+        state.drag = {
+          startX: point.x,
+          startY: point.y,
+          previousCrop: cloneCrop(state.crop)
+        };
+
+        updateCropFromDisplayRect({
+          left: point.x,
+          top: point.y,
+          width: 1,
+          height: 1
+        });
+        renderCropBox();
+        event.preventDefault();
+      }
+
+      function onGlobalMouseMove(event) {
+        if (!state.drag) {
+          return;
+        }
+
+        var imageBox = getDisplayedImageBox();
+        var point = getPointInImage(event, imageBox, true);
+        if (!point) {
+          return;
+        }
+
+        updateCropFromDisplayRect(rectFromPoints(state.drag.startX, state.drag.startY, point.x, point.y));
+        renderCropBox();
+      }
+
+      function onGlobalMouseUp() {
+        if (!state.drag) {
+          return;
+        }
+
+        if (!state.crop || state.crop.width < 8 || state.crop.height < 8) {
+          state.crop = cloneCrop(state.drag.previousCrop);
+          renderCropBox();
+        }
+
+        state.drag = null;
+      }
+
+      function onWindowResize() {
+        if (state.sourceImage && state.crop) {
+          renderCropBox();
+        }
+      }
+
+      function onPluginMessage(event) {
+        var message = event && event.data ? event.data.pluginMessage : null;
+        if (!message || !message.type) {
+          return;
+        }
+
+        if (message.type === "busy") {
+          setBusy(true, message.payload && message.payload.message ? message.payload.message : "处理中...", "normal");
+          return;
+        }
+
+        if (message.type === "service-status") {
+          updateServiceStatus(message.payload || {});
+          return;
+        }
+
+        if (message.type === "source-image-loaded") {
+          loadSourceImage(message.payload)
+            .then(function () {
+              setBusy(false);
+              setStatus("已载入选中图片，可以直接拖拽框选。", "success");
+            })
+            .catch(function (error) {
+              setBusy(false);
+              setStatus(asErrorMessage(error), "error");
+            });
+          return;
+        }
+
+        if (message.type === "analysis-result") {
+          setBusy(false);
+          renderResult(message.payload || null);
+          setStatus("识别完成。", "success");
+          return;
+        }
+
+        if (message.type === "analysis-error") {
+          setBusy(false);
+          setStatus(message.payload && message.payload.message ? message.payload.message : "识别失败。", "error");
+        }
+      }
+
+      function checkService() {
+        postToPlugin("check-service");
+      }
+
+      function updateServiceStatus(payload) {
+        state.serviceReady = !!payload.ready;
+
+        if (state.serviceReady) {
+          refs.serviceNotice.classList.add("hidden");
+          refreshActionState();
+          return;
+        }
+
+        refs.serviceNotice.classList.remove("hidden");
+        refs.serviceStatus.textContent = payload.message || "识别服务暂时不可用。";
+        refs.serviceStatus.className = "status warning";
+        refreshActionState();
+      }
+
+      function refreshActionState() {
+        refs.analyzeButton.disabled = state.busy || !state.sourceImage || !state.crop || !state.serviceReady;
+        refs.retryServiceButton.disabled = state.busy;
+      }
+
+      function loadSourceImage(payload) {
+        return new Promise(function (resolve, reject) {
+          try {
+            var bytes = payload && payload.bytes && payload.bytes.length ? payload.bytes : [];
+            if (!bytes.length) {
+              throw new Error("图片为空。");
+            }
+
+            if (state.sourceImage && state.sourceImage.objectUrl) {
+              URL.revokeObjectURL(state.sourceImage.objectUrl);
+            }
+
+            var mimeType = payload.mimeType || detectMimeType(bytes);
+            var blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
+            var objectUrl = URL.createObjectURL(blob);
+
+            readImageDimensions(objectUrl)
+              .then(function (dimensions) {
+                state.sourceImage = {
+                  kind: payload.kind || "upload",
+                  label: payload.label || "图片",
+                  nodeName: payload.nodeName || payload.label || "图片",
+                  nodeType: payload.nodeType || "UPLOAD",
+                  mimeType: mimeType,
+                  objectUrl: objectUrl,
+                  naturalWidth: dimensions.width,
+                  naturalHeight: dimensions.height
+                };
+
+                refs.previewImage.src = objectUrl;
+                refs.emptyHint.classList.add("hidden");
+                refs.stageWrap.classList.remove("hidden");
+                resetCropToFullImage();
+                refreshActionState();
+                resolve();
+              })
+              .catch(function (error) {
+                URL.revokeObjectURL(objectUrl);
+                reject(error);
+              });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+
+      function setBusy(isBusy, message, tone) {
+        state.busy = !!isBusy;
+        refs.loadSelectionButton.disabled = state.busy;
+        refs.uploadButton.disabled = state.busy;
+        refs.resetCropButton.disabled = state.busy;
+        refs.closeButton.disabled = state.busy;
+        refreshActionState();
+
+        if (state.busy) {
+          setStatus(message || "处理中...", tone || "normal");
+        }
+      }
+
+      function setStatus(text, tone) {
+        refs.statusBar.textContent = text;
+        refs.statusBar.className =
+          "status" +
+          (tone === "error" ? " error" : tone === "success" ? " success" : tone === "warning" ? " warning" : "");
+      }
+
+      function resetCropToFullImage() {
+        if (!state.sourceImage) {
+          return;
+        }
+
+        state.crop = {
+          x: 0,
+          y: 0,
+          width: state.sourceImage.naturalWidth,
+          height: state.sourceImage.naturalHeight
+        };
+
+        renderCropBox();
+        refreshActionState();
+      }
+
+      function renderCropBox() {
+        if (!state.sourceImage || !state.crop) {
+          refs.selectionBox.classList.add("hidden");
+          return;
+        }
+
+        var imageBox = getDisplayedImageBox();
+        if (!imageBox) {
+          window.requestAnimationFrame(renderCropBox);
+          return;
+        }
+
+        var left = imageBox.left + (state.crop.x / state.sourceImage.naturalWidth) * imageBox.width;
+        var top = imageBox.top + (state.crop.y / state.sourceImage.naturalHeight) * imageBox.height;
+        var width = Math.max(1, (state.crop.width / state.sourceImage.naturalWidth) * imageBox.width);
+        var height = Math.max(1, (state.crop.height / state.sourceImage.naturalHeight) * imageBox.height);
+
+        refs.selectionBox.style.left = left + "px";
+        refs.selectionBox.style.top = top + "px";
+        refs.selectionBox.style.width = width + "px";
+        refs.selectionBox.style.height = height + "px";
+        refs.selectionBox.classList.remove("hidden");
+        refs.cropInfo.textContent =
+          "当前框选：" + state.crop.width + " x " + state.crop.height + " 像素，起点 " + state.crop.x + ", " + state.crop.y;
+      }
+
+      function getDisplayedImageBox() {
+        if (!state.sourceImage || !refs.previewImage.getAttribute("src")) {
+          return null;
+        }
+
+        var stageRect = refs.stage.getBoundingClientRect();
+        var imageRect = refs.previewImage.getBoundingClientRect();
+        if (!imageRect.width || !imageRect.height) {
+          return null;
+        }
+
+        return {
+          left: imageRect.left - stageRect.left,
+          top: imageRect.top - stageRect.top,
+          width: imageRect.width,
+          height: imageRect.height
+        };
+      }
+
+      function getPointInImage(event, imageBox, clampOutside) {
+        if (!imageBox) {
+          return null;
+        }
+
+        var stageRect = refs.stage.getBoundingClientRect();
+        var x = event.clientX - stageRect.left;
+        var y = event.clientY - stageRect.top;
+        var outside =
+          x < imageBox.left ||
+          x > imageBox.left + imageBox.width ||
+          y < imageBox.top ||
+          y > imageBox.top + imageBox.height;
+
+        if (outside && !clampOutside) {
+          return null;
+        }
+
+        return {
+          x: clamp(x, imageBox.left, imageBox.left + imageBox.width),
+          y: clamp(y, imageBox.top, imageBox.top + imageBox.height)
+        };
+      }
+
+      function rectFromPoints(x1, y1, x2, y2) {
+        return {
+          left: Math.min(x1, x2),
+          top: Math.min(y1, y2),
+          width: Math.abs(x2 - x1),
+          height: Math.abs(y2 - y1)
+        };
+      }
+
+      function updateCropFromDisplayRect(rect) {
+        var imageBox = getDisplayedImageBox();
+        if (!imageBox || !state.sourceImage) {
+          return;
+        }
+
+        var left = clamp(rect.left, imageBox.left, imageBox.left + imageBox.width);
+        var top = clamp(rect.top, imageBox.top, imageBox.top + imageBox.height);
+        var right = clamp(rect.left + rect.width, imageBox.left, imageBox.left + imageBox.width);
+        var bottom = clamp(rect.top + rect.height, imageBox.top, imageBox.top + imageBox.height);
+
+        if (right <= left) {
+          right = left + 1;
+        }
+
+        if (bottom <= top) {
+          bottom = top + 1;
+        }
+
+        state.crop = {
+          x: Math.round(((left - imageBox.left) / imageBox.width) * state.sourceImage.naturalWidth),
+          y: Math.round(((top - imageBox.top) / imageBox.height) * state.sourceImage.naturalHeight),
+          width: Math.max(1, Math.round(((right - left) / imageBox.width) * state.sourceImage.naturalWidth)),
+          height: Math.max(1, Math.round(((bottom - top) / imageBox.height) * state.sourceImage.naturalHeight))
+        };
+
+        refreshActionState();
+      }
+
+      function buildCroppedPayload() {
+        return new Promise(function (resolve, reject) {
+          try {
+            if (!state.sourceImage || !state.crop) {
+              throw new Error("缺少框选信息。");
+            }
+
+            var canvas = document.createElement("canvas");
+            canvas.width = state.crop.width;
+            canvas.height = state.crop.height;
+
+            var context = canvas.getContext("2d");
+            if (!context) {
+              throw new Error("无法生成框选图像。");
+            }
+
+            context.drawImage(
+              refs.previewImage,
+              state.crop.x,
+              state.crop.y,
+              state.crop.width,
+              state.crop.height,
+              0,
+              0,
+              state.crop.width,
+              state.crop.height
+            );
+
+            var baseLabel = state.sourceImage.label.replace(/\.[a-z0-9]+$/i, "");
+
+            resolve({
+              imageDataUrl: canvas.toDataURL("image/png"),
+              fileName: baseLabel + "-crop.png",
+              context: trim(refs.contextInput.value),
+              cropRect: cloneCrop(state.crop),
+              source: {
+                kind: state.sourceImage.kind,
+                label: state.sourceImage.label,
+                nodeName: state.sourceImage.nodeName,
+                nodeType: state.sourceImage.nodeType,
+                originalWidth: state.sourceImage.naturalWidth,
+                originalHeight: state.sourceImage.naturalHeight
+              }
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+
+      function renderResult(result) {
+        if (!result) {
+          refs.resultsText.textContent = "没有拿到结果。";
+          return;
+        }
+
+        var best = result.bestGuess || null;
+        var lines = [];
+        var candidateIndex = 0;
+        var noteIndex = 0;
+        var fontIndex = 0;
+        var traitKeys = Object.keys(result.traits || {});
+        var traitIndex = 0;
+
+        lines.push("最佳匹配：");
+        lines.push(best && best.family ? best.family : "未知");
+        lines.push("");
+
+        lines.push("总结：");
+        lines.push(result.summary || "无");
+        lines.push("");
+
+        lines.push("识别到的文字：");
+        lines.push(result.detectedText || "无");
+        lines.push("");
+
+        lines.push("语言：");
+        lines.push(result.language || "未知");
+        lines.push("");
+
+        lines.push("置信度：");
+        lines.push(formatConfidence(result.confidence));
+        lines.push("");
+
+        lines.push("候选字体：");
+        if (result.candidates && result.candidates.length) {
+          while (candidateIndex < result.candidates.length) {
+            lines.push(formatCandidateLine(result.candidates[candidateIndex]));
+            candidateIndex += 1;
+          }
+        } else {
+          lines.push("无");
+        }
+        lines.push("");
+
+        lines.push("字形特征：");
+        if (traitKeys.length) {
+          while (traitIndex < traitKeys.length) {
+            lines.push("- " + traitKeys[traitIndex] + ": " + result.traits[traitKeys[traitIndex]]);
+            traitIndex += 1;
+          }
+        } else {
+          lines.push("无");
+        }
+        lines.push("");
+
+        lines.push("推荐可替代字体：");
+        if (result.recommendedGoogleFonts && result.recommendedGoogleFonts.length) {
+          while (fontIndex < result.recommendedGoogleFonts.length) {
+            lines.push("- " + result.recommendedGoogleFonts[fontIndex]);
+            fontIndex += 1;
+          }
+        } else {
+          lines.push("无");
+        }
+        lines.push("");
+
+        lines.push("备注：");
+        if (result.notes && result.notes.length) {
+          while (noteIndex < result.notes.length) {
+            lines.push("- " + result.notes[noteIndex]);
+            noteIndex += 1;
+          }
+        } else {
+          lines.push("无");
+        }
+
+        refs.resultsText.textContent = lines.join("\n");
+      }
+
+      function formatCandidateLine(candidate) {
+        var line =
+          "- " +
+          (candidate.family || "未知") +
+          " | " +
+          (candidate.style || "常规") +
+          " | " +
+          formatConfidence(candidate.confidence);
+
+        if (candidate.reason) {
+          line += " | " + candidate.reason;
+        }
+
+        return line;
+      }
+
+      function formatConfidence(value) {
+        if (typeof value === "number" && isFinite(value)) {
+          return Math.round(value) + "%";
+        }
+        return "未知";
+      }
+
+      function readImageDimensions(url) {
+        return new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () {
+            resolve({
+              width: image.naturalWidth || image.width,
+              height: image.naturalHeight || image.height
+            });
+          };
+          image.onerror = function () {
+            reject(new Error("无法读取图片尺寸。"));
+          };
+          image.src = url;
+        });
+      }
+
+      function readFileAsBytes(file) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var view = new Uint8Array(reader.result);
+            resolve(toNumberArray(view));
+          };
+          reader.onerror = function () {
+            reject(new Error("无法读取上传的图片。"));
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      function detectMimeType(bytes) {
+        if (bytes && bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+          return "image/png";
+        }
+
+        if (bytes && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+          return "image/jpeg";
+        }
+
+        if (
+          bytes &&
+          bytes.length >= 12 &&
+          bytes[0] === 0x52 &&
+          bytes[1] === 0x49 &&
+          bytes[2] === 0x46 &&
+          bytes[3] === 0x46 &&
+          bytes[8] === 0x57 &&
+          bytes[9] === 0x45 &&
+          bytes[10] === 0x42 &&
+          bytes[11] === 0x50
+        ) {
+          return "image/webp";
+        }
+
+        return "image/png";
+      }
+
+      function toNumberArray(bytes) {
+        var result = [];
+        var index = 0;
+
+        while (index < bytes.length) {
+          result.push(bytes[index]);
+          index += 1;
+        }
+
+        return result;
+      }
+
+      function postToPlugin(type, payload) {
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: type,
+              payload: payload
+            }
+          },
+          "*"
+        );
+      }
+
+      function cloneCrop(crop) {
+        if (!crop) {
+          return null;
+        }
+
+        return {
+          x: crop.x,
+          y: crop.y,
+          width: crop.width,
+          height: crop.height
+        };
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function trim(value) {
+        return typeof value === "string" ? value.trim() : "";
+      }
+
+      function asErrorMessage(error) {
+        if (error && typeof error.message === "string" && error.message) {
+          return error.message;
+        }
+
+        return String(error || "未知错误");
+      }
+    </script>
+  </body>
+</html>
